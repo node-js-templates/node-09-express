@@ -1,53 +1,91 @@
 # Node.js Practical
 
-## The task of the topic "express"
+## Express
 
-Create a web application using Node.js and Express.js that allows users to create, read, update, and delete articles.  
-Also, the application should allow users to add and delete comment to specific article, and see all comments that belong to specific article.
+Build an API for articles and their comments.
 
-Article has id, title, description and comments properties.
+An article has `id`, `title`, `description`, and `comments`.
+A comment has `id` and `content`. Keep any other comment properties that are already in the data file.
 
-Use '/api/v1/articles' as root url for articles. Then '/api/v1/articles/:id' should be used for requests that require id of article.  
-Use '/api/v1/articles/:id/comments' as root url for comments of specific article. Then '/api/v1/articles/:id/comments/:commentId' should be used for requests that require id of comment.  
-Create seperate routers for each of those two resources and place them in routes folder in articleRoutes and articleCommentRouter files correspondingly.  
-Connect routers to application object app in app.js  
-Create article handlers in articleController.js and articleCommentController.js, all the names of required handlers are specified there along with expected responses.  
-Create middlewares in articleController and articleCommentController for checking correctness of Id of article/comment that is requested/updated/deleted. If entity with such id does not exist, the response should be provided with status 404 and body
+Handler names and success response bodies are documented in the controller files. Set every status code explicitly.
 
+## Routes
+
+| Method | URL | Middleware, then handler | Status |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/articles` | `getAllArticles` | 200 |
+| `POST` | `/api/v1/articles` | `checkArticle`, `postArticle` | 201 |
+| `GET` | `/api/v1/articles/:id` | `articleController.checkId`, `getArticle` | 200 |
+| `PATCH` | `/api/v1/articles/:id` | `articleController.checkId`, `patchArticle` | 200 |
+| `DELETE` | `/api/v1/articles/:id` | `articleController.checkId`, `deleteArticle` | 200 |
+| `GET` | `/api/v1/articles/:id/comments` | `articleController.checkId`, `getAllArticleComments` | 200 |
+| `POST` | `/api/v1/articles/:id/comments` | `articleController.checkId`, `checkArticleComment`, `postArticleComment` | 201 |
+| `GET` | `/api/v1/articles/:id/comments/:commentId` | both `checkId` middlewares, `getArticleComment` | 200 |
+| `DELETE` | `/api/v1/articles/:id/comments/:commentId` | both `checkId` middlewares, `deleteArticleComment` | 200 |
+
+`GET /api/v1/articles?title=` returns articles whose title contains the query value. The match is case insensitive.
+
+## Files
+
+| File | Responsibility |
+| --- | --- |
+| `app.js` | Mount the article router at `/api/v1/articles` |
+| `routes/articleRoutes.js` | Article routes. Mount the comment router here at `/:id/comments` |
+| `routes/articleCommentRouter.js` | Comment routes |
+| `controllers/articleController.js` | Article handlers and `checkId`, `checkArticle` |
+| `controllers/articleCommentController.js` | Comment handlers and `checkId`, `checkArticleComment` |
+
+Comment handlers must see the article id in `req.params.id`. A child router does not receive the parent `:id` unless you opt in.
+
+## Handlers
+
+- Signature is `(req, res, next)`. Read ids from `req.params`.
+- `req.params.id` and `req.params.commentId` are strings. Stored ids are numbers. Compare them as numbers.
+- Call `readArticlesSync()` inside the function that needs the list.
+- After creating, updating, or deleting, save with `writeArticles(articles, callback)` and send the response from that callback.
+- Keep the saved list available to the next request. Read inside the function instead of caching one array for the life of the module.
+
+### Ids
+
+- New article id = id of the last article in the list + 1. An empty list gets `0`. Use the last item's id, not the array length.
+- New comment id = id of the last comment on that article + 1. An article with no comments gets `0`.
+- If the create-article body has no `comments` array, store `comments: []`.
+- `PATCH` overwrites only properties present in the body.
+
+## Validation
+
+Unknown article id → `404`:
+
+```json
+{
+  "status": "fail",
+  "message": "Invalid article id"
+}
 ```
-  {
-    status: 'fail',
-    message: 'Invalid article id',
-  }
+
+Unknown comment id → `404`:
+
+```json
+{
+  "status": "fail",
+  "message": "Invalid comment id"
+}
 ```
 
-or
+`checkArticle`: `title` must be a non-empty string. Missing or `""` → `400`:
 
-```
- {
-   status: 'fail',
-   message: 'Invalid comment id',
- }
-```
-
-Create middleware checkArticle for checking correctness of body of request for creating article. Non-empty _title_ property must be present. If this property is not provided, or it is empty, the response should be provided with status 400 and body
-
-```
-  {
-    status: 'fail',
-    message: 'Title is required',
-  }
+```json
+{
+  "status": "fail",
+  "message": "Title is required"
+}
 ```
 
-Create middleware checkComment for checking correctness of body of request for creating comment. Non-empty _content_ property must be present. If this property is not provided, or it is empty, the response should be provided with status 400 and body
+`checkArticleComment`: `content` must be a non-empty string. Missing or `""` → `400`:
 
+```json
+{
+  "status": "fail",
+  "message": "Content is required"
+}
 ```
-  {
-    status: 'fail',
-    message: 'Content is required',
-  }
-```
-
-<br><br>
-_Please, set all response status codes explicitly_  
-_For correct passing of the tests use controller functions without id as the 4th parameter_

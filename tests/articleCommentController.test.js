@@ -1,6 +1,7 @@
 require('jest-chain');
 
 jest.mock('fs');
+
 const testArticles = [
   {
     id: 0,
@@ -9,7 +10,7 @@ const testArticles = [
     comments: [],
   },
   {
-    id: 1,
+    id: 2,
     title: 'The Mountain Trekker',
     description:
       'Experience the rugged beauty of the Rocky Mountains on an unforgettable hike',
@@ -19,27 +20,35 @@ const testArticles = [
         content: 'comment 1',
       },
       {
-        id: 1,
+        id: 4,
         content: 'comment 2',
       },
     ],
   },
 ];
+
+const mockWriteArticles = jest.fn((articles, callback) => {
+  if (typeof callback === 'function') callback(null);
+});
+
 jest.mock('../dev-data/utils', () => ({
   readArticlesSync() {
-    return testArticles;
+    return JSON.parse(JSON.stringify(testArticles));
   },
-  writeArticles(_, callback) {
-    callback();
-  },
+  writeArticles: (...args) => mockWriteArticles(...args),
 }));
 
 const controller = require('../controllers/articleCommentController');
 const articleController = require('../controllers/articleController');
 
+const articleById = (id) =>
+  testArticles.find((article) => article.id === Number(id));
+
 describe('articleCommentController', () => {
   const mockRequest = () => ({
-    params: { id: 1 },
+    params: { id: '2' },
+    query: {},
+    body: {},
   });
   const mockResponse = () => {
     const res = {};
@@ -49,13 +58,17 @@ describe('articleCommentController', () => {
     return res;
   };
 
-  it('getAllArticleComments sets response status 200 and sets correct json result', () => {
+  beforeEach(() => {
+    mockWriteArticles.mockClear();
+  });
+
+  it('getAllArticleComments sets response status 200 and sets correct json result', async () => {
     const req = mockRequest();
     const res = mockResponse();
-    req.query = {};
+    const article = articleById(req.params.id);
 
-    articleController.checkId(req, res, jest.fn());
-    controller.getAllArticleComments(req, res);
+    await articleController.checkId(req, res, jest.fn());
+    await controller.getAllArticleComments(req, res);
 
     expect(res.status).toHaveBeenCalledTimes(1).toHaveBeenCalledWith(200);
     expect(res.json)
@@ -63,21 +76,21 @@ describe('articleCommentController', () => {
       .toHaveBeenCalledWith({
         status: 'success',
         data: {
-          count: testArticles[req.params.id].comments.length,
-          comments: testArticles[req.params.id].comments,
+          count: article.comments.length,
+          comments: article.comments,
         },
       });
   });
 
-  it('getArticleComment sets response status 200 and sets correct json result', () => {
+  it('getArticleComment sets response status 200 and sets correct json result', async () => {
     const req = mockRequest();
     const res = mockResponse();
-    req.query = {};
-    req.params.commentId = 0;
+    req.params.commentId = '4';
+    const article = articleById(req.params.id);
 
-    articleController.checkId(req, res, jest.fn());
-    controller.checkId(req, res, jest.fn());
-    controller.getArticleComment(req, res);
+    await articleController.checkId(req, res, jest.fn());
+    await controller.checkId(req, res, jest.fn());
+    await controller.getArticleComment(req, res);
 
     expect(res.status).toHaveBeenCalledTimes(1).toHaveBeenCalledWith(200);
     expect(res.json)
@@ -85,22 +98,23 @@ describe('articleCommentController', () => {
       .toHaveBeenCalledWith({
         status: 'success',
         data: {
-          comment: testArticles[req.params.id].comments[req.params.commentId],
+          comment: article.comments.find((comment) => comment.id === 4),
         },
       });
   });
 
-  it('postArticleComment sets response status 201 and sets correct json result', () => {
+  it('postArticleComment sets response status 201 and saves the next comment id', async () => {
     const req = mockRequest();
     const res = mockResponse();
     const newComment = {
+      id: 5,
       content: 'New comment',
     };
-    req.body = newComment;
+    req.body = { content: newComment.content };
 
-    articleController.checkId(req, res, jest.fn());
-    controller.checkArticleComment(req, res, jest.fn());
-    controller.postArticleComment(req, res);
+    await articleController.checkId(req, res, jest.fn());
+    await controller.checkArticleComment(req, res, jest.fn());
+    await controller.postArticleComment(req, res);
 
     expect(res.status).toHaveBeenCalledTimes(1).toHaveBeenCalledWith(201);
     expect(res.json)
@@ -108,20 +122,27 @@ describe('articleCommentController', () => {
       .toHaveBeenCalledWith({
         status: 'success',
         data: {
-          comment: { id: 2, ...newComment },
+          comment: newComment,
         },
       });
+    expect(mockWriteArticles).toHaveBeenCalledTimes(1);
+    const savedArticle = mockWriteArticles.mock.calls[0][0].find(
+      (article) => article.id === 2
+    );
+    expect(savedArticle.comments).toEqual([
+      ...articleById(2).comments,
+      newComment,
+    ]);
   });
 
-  it('deleteArticleComment sets response status 200 and sets correct json result', () => {
+  it('deleteArticleComment sets response status 200 and saves the remaining comments', async () => {
     const req = mockRequest();
     const res = mockResponse();
-    req.query = {};
-    req.params.commentId = 0;
+    req.params.commentId = '4';
 
-    articleController.checkId(req, res, jest.fn());
-    controller.checkId(req, res, jest.fn());
-    controller.deleteArticleComment(req, res);
+    await articleController.checkId(req, res, jest.fn());
+    await controller.checkId(req, res, jest.fn());
+    await controller.deleteArticleComment(req, res);
 
     expect(res.status).toHaveBeenCalledTimes(1).toHaveBeenCalledWith(200);
     expect(res.json)
@@ -132,59 +153,85 @@ describe('articleCommentController', () => {
           comment: null,
         },
       });
+    expect(mockWriteArticles).toHaveBeenCalledTimes(1);
+    const savedArticle = mockWriteArticles.mock.calls[0][0].find(
+      (article) => article.id === 2
+    );
+    expect(savedArticle.comments).toEqual([articleById(2).comments[0]]);
   });
 
-  it('checkId sets response status 404 and sets correct json result', () => {
+  it('checkId sets response status 404 when the comment id is unknown', async () => {
     const req = mockRequest();
     const res = mockResponse();
-    req.query = {};
-    req.params.commentId = 5;
+    req.params.commentId = '99';
     const expected = {
       status: 'fail',
       message: 'Invalid comment id',
     };
 
-    articleController.checkId(req, res, jest.fn());
-    controller.checkId(req, res, jest.fn());
+    await articleController.checkId(req, res, jest.fn());
+    await controller.checkId(req, res, jest.fn());
 
     expect(res.status).toHaveBeenCalledTimes(1).toHaveBeenCalledWith(404);
     expect(res.json).toHaveBeenCalledTimes(1).toHaveBeenCalledWith(expected);
   });
 
-  it('checkArticleComment sets response status 400 and sets correct json result', () => {
+  it('checkId calls the next middleware when the comment id exists', async () => {
     const req = mockRequest();
     const res = mockResponse();
-    req.query = {};
+    req.params.commentId = '4';
+    const next = jest.fn();
+
+    await controller.checkId(req, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(res.status).not.toHaveBeenCalled();
+    expect(res.json).not.toHaveBeenCalled();
+  });
+
+  it('checkArticleComment sets response status 400 when content is missing', async () => {
+    const req = mockRequest();
+    const res = mockResponse();
     req.body = {};
-    req.params.commentId = 1;
     const expected = {
       status: 'fail',
       message: 'Content is required',
     };
 
-    articleController.checkId(req, res, jest.fn());
-    controller.checkId(req, res, jest.fn());
-    controller.checkArticleComment(req, res, jest.fn());
+    await articleController.checkId(req, res, jest.fn());
+    await controller.checkArticleComment(req, res, jest.fn());
 
     expect(res.status).toHaveBeenCalledTimes(1).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledTimes(1).toHaveBeenCalledWith(expected);
   });
 
-  it('checkArticleComment calls next middleware if comment is correct', () => {
+  it('checkArticleComment sets response status 400 when content is an empty string', async () => {
     const req = mockRequest();
     const res = mockResponse();
-    req.query = {};
-    const newComment = {
+    req.body = { content: '' };
+
+    await controller.checkArticleComment(req, res, jest.fn());
+
+    expect(res.status).toHaveBeenCalledTimes(1).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledTimes(1).toHaveBeenCalledWith({
+      status: 'fail',
+      message: 'Content is required',
+    });
+  });
+
+  it('checkArticleComment calls next middleware if comment is correct', async () => {
+    const req = mockRequest();
+    const res = mockResponse();
+    req.body = {
       content: 'New comment',
     };
-    req.body = newComment;
     const nextSpy = jest.fn();
 
-    articleController.checkId(req, res, jest.fn());
-    controller.checkArticleComment(req, res, nextSpy);
+    await articleController.checkId(req, res, jest.fn());
+    await controller.checkArticleComment(req, res, nextSpy);
 
     expect(nextSpy).toHaveBeenCalledTimes(1);
-    expect(res.status).toHaveBeenCalledTimes(0);
-    expect(res.json).toHaveBeenCalledTimes(0);
+    expect(res.status).not.toHaveBeenCalled();
+    expect(res.json).not.toHaveBeenCalled();
   });
 });

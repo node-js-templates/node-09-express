@@ -1,50 +1,48 @@
+// Students call these inside the handlers below.
+// eslint-disable-next-line no-unused-vars
 const { readArticlesSync, writeArticles } = require('../dev-data/utils');
 
-// Use readArticlesSync function to get articles
-// Copy it to the functions below where articles are needed and remove from here
-const articles = readArticlesSync();
+// Call readArticlesSync() inside each function that needs the articles.
+// After a create, update, or delete, call writeArticles(articles, callback)
+// and send the HTTP response from that callback.
+// Do not cache the articles array in a module-level variable.
+// req.params.id is a string. Compare it with article.id as a number.
+// Middleware and handlers use (req, res, next). Do not add id as a fourth parameter.
 
-exports.checkId = () => {
-  // this middleware should check if article with specified commentId exists
-  // if it does - the next middleware should be called
-  // if it does not - response status should be set to 404
-  // and result should be json:
+exports.checkId = (req, res, next) => {
+  // If an article with req.params.id exists, call next().
+  // Otherwise set status 404 and respond with:
   // {
   //   status: 'fail',
   //   message: 'Invalid article id',
   // }
 };
 
-exports.checkArticle = () => {
-  // this middleware should check if article in request body is correct
-  // if it is - the next middleware should be called
-  // if it is not - response status should be set to 400
-  // and result should be json:
+exports.checkArticle = (req, res, next) => {
+  // title must be a non-empty string.
+  // If it is missing or '', set status 400 and respond with:
   // {
-  //   status: 'fail'
+  //   status: 'fail',
   //   message: 'Title is required',
   // }
+  // Otherwise call next().
 };
 
-exports.getAllArticles = () => {
-  // response status should be 200
-  // all articles should be provided
-  // if title is present in query params,
-  // only those articles that contain it (case insensitive), should be provided
-  // result should be json
+exports.getAllArticles = (req, res) => {
+  // Set status 200.
+  // If req.query.title is present, keep articles whose title contains that
+  // value, case insensitive.
   // {
   //   status: 'success',
   //   data: {
   //     count: articles count,
-  //     articles: all articles,
+  //     articles: matching articles,
   //   },
   // }
 };
 
-exports.getArticle = () => {
-  // response status should be 200
-  // article with requested id should be provided
-  // result should be json
+exports.getArticle = (req, res) => {
+  // Set status 200.
   // {
   //   status: 'success',
   //   data: {
@@ -53,34 +51,34 @@ exports.getArticle = () => {
   // }
 };
 
-exports.postArticle = () => {
-  // new article should be added
-  // id should be evaluated as id of last articlee + 1
-  // response status should be 201
-  // result should be json
+exports.postArticle = (req, res) => {
+  // Append a new article and save it with writeArticles.
+  // id is the id of the last article in the list plus 1.
+  // If the list is empty, id is 0. Do not use the array length as the id.
+  // If the body has no comments array, set comments to [].
+  // Set status 201.
   // {
   //   status: 'success',
-  //   data: { article: newarticle }
+  //   data: { article: new article },
   // }
 };
 
-exports.patchArticle = () => {
-  // article with specified id should be updated
-  // (only properties provided in body should be overwritten in existing article)
-  // response status should be 200
-  // result should be json
+exports.patchArticle = (req, res) => {
+  // Overwrite only the properties present in the body.
+  // Leave id, comments, and any other omitted properties as they are.
+  // Save the list with writeArticles.
+  // Set status 200.
   // {
   //   status: 'success',
-  //   data: { article: updated article }
+  //   data: { article: updated article },
   // }
 };
 
-exports.deleteArticle = () => {
-  // article with specified id should be deleted
-  // response status should be 200
-  // result should be json
+exports.deleteArticle = (req, res) => {
+  // Remove the article and save the list with writeArticles.
+  // Set status 200.
   // {
   //   status: 'success',
-  //   data: { article: null }
+  //   data: { article: null },
   // }
 };

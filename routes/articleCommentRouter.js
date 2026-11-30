@@ -1,11 +1,11 @@
 const express = require('express');
 
-//define routes for article comments here (for get, post and delete requests)
-//use exspress Router
-//articleController.checkId should be called before every route
-//articleCommentController.checkId should be called before getArticleComment and deleteArticleComment
-//articleCommentController.checkArticleComment should be called before postArticleComment
+// Define routes for GET, POST, and DELETE.
+// articleController.checkId must run before every route.
+// articleCommentController.checkId must run before getArticleComment and deleteArticleComment.
+// articleCommentController.checkArticleComment must run before postArticleComment.
+// req.params.id is the article id. req.params.commentId is the comment id. Both are strings.
 
-const router = /*your assignment*/;
-  
+const router = express.Router();
+
 module.exports = router;

@@ -10,6 +10,9 @@ permissions:
 jobs:
   build:
     name: Autograding
+    # Creating a repository from this template pushes the starter and starts
+    # this workflow as run 1. Skip that run; grade the student's later pushes.
+    if: github.run_number != 1
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v2

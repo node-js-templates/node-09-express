@@ -1,35 +1,36 @@
+// Students call these inside the handlers below.
+// eslint-disable-next-line no-unused-vars
 const { readArticlesSync, writeArticles } = require('../dev-data/utils');
 
-// Use readArticlesSync function to get articles
-// Copy it to the functions below where articles are needed and remove from here
-const articles = readArticlesSync();
+// Call readArticlesSync() inside each function that needs the articles.
+// After a create or delete, call writeArticles(articles, callback)
+// and send the HTTP response from that callback.
+// Do not cache the articles array in a module-level variable.
+// req.params.id and req.params.commentId are strings. Compare them with stored ids as numbers.
+// Middleware and handlers use (req, res, next). Do not add id as a fourth parameter.
 
-exports.checkId = () => {
-  // this middleware should check if comment with specified commentId exists
-  // if it does - the next middleware should be called
-  // if it does not - response status should be set to 404
-  // and result should be json:
+exports.checkId = (req, res, next) => {
+  // If the article's comments contain req.params.commentId, call next().
+  // Otherwise set status 404 and respond with:
   // {
-  //   status: 'fail'
+  //   status: 'fail',
   //   message: 'Invalid comment id',
   // }
 };
 
-exports.checkArticleComment = () => {
-  // this middleware should check if comment in request body is correct
-  // if it is - the next middleware should be called
-  // if it is not - response status should be set to 400
-  // and result should be json:
+exports.checkArticleComment = (req, res, next) => {
+  // content must be a non-empty string.
+  // If it is missing or '', set status 400 and respond with:
   // {
-  //   status: 'fail'
+  //   status: 'fail',
   //   message: 'Content is required',
   // }
+  // Otherwise call next().
 };
 
-exports.getAllArticleComments = () => {
-  // response status should be 200
-  // all comments of article with specified id should be provided
-  // result should be json
+exports.getAllArticleComments = (req, res) => {
+  // Set status 200.
+  // Return the comments of the article with req.params.id.
   // {
   //   status: 'success',
   //   data: {
@@ -39,10 +40,8 @@ exports.getAllArticleComments = () => {
   // }
 };
 
-exports.getArticleComment = () => {
-  // response status should be 200
-  // comment of article should be provided
-  // result should be json
+exports.getArticleComment = (req, res) => {
+  // Set status 200.
   // {
   //   status: 'success',
   //   data: {
@@ -51,23 +50,22 @@ exports.getArticleComment = () => {
   // }
 };
 
-exports.postArticleComment = () => {
-  // new comment should be added to the article
-  // id should be evaluated as id of last comment of this article + 1
-  // response status should be 201
-  // result should be json
+exports.postArticleComment = (req, res) => {
+  // Append a comment to the article and save the list with writeArticles.
+  // id is the id of the last comment of this article plus 1.
+  // If the article has no comments, id is 0. Do not use the array length as the id.
+  // Set status 201.
   // {
   //   status: 'success',
-  //   data: { comment: newComment }
+  //   data: { comment: newComment },
   // }
 };
 
-exports.deleteArticleComment = () => {
-  // comment with specified commentId should be deleted from the article comments
-  // response status should be 200
-  // result should be json
+exports.deleteArticleComment = (req, res) => {
+  // Remove the comment with req.params.commentId and save the list with writeArticles.
+  // Set status 200.
   // {
   //   status: 'success',
-  //   data: { comment: null }
+  //   data: { comment: null },
   // }
 };
